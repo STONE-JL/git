@@ -1,0 +1,65 @@
+.stMainBlockContainer {
+    max-width: 1440px;
+    padding-top: 3.7rem;
+    padding-bottom: 2.5rem;
+}
+.rp-brand, .rp-lead, .rp-kpis, .rp-section, .rp-bars, .rp-table, .rp-formula,
+.rp-detail, .rp-kicker {font-variant-numeric: tabular-nums; color: #183338;}
+.rp-brand {display:flex; align-items:center; gap:14px; min-height:70px;}
+.rp-mark {display:flex; gap:4px; align-items:end; justify-content:center; width:43px;
+    height:43px; background:#006b60; padding:10px; border-radius:12px; flex-shrink:0;}
+.rp-mark i {display:block; width:5px; background:#dffff3; border-radius:1px;}
+.rp-mark i:nth-child(1){height:9px}
+.rp-mark i:nth-child(2){height:15px}
+.rp-mark i:nth-child(3){height:22px; background:#bce579}
+.rp-brand strong {font-size:24px; letter-spacing:-.6px;}
+.rp-brand span {font-size:20px; font-weight:600; padding-left:14px; margin-left:14px;
+    border-left:1px solid #ccd7d3;}
+.rp-brand small, .rp-sub {display:block; color:#58726f; font-size:13px; margin-top:4px;}
+.rp-lead {background:#103e3e; color:white; border-radius:15px; padding:21px 25px;
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;}
+.rp-lead small {color:#b6dbd3; font-size:13px; letter-spacing:.4px;}
+.rp-lead strong {display:block; color:white; font-size:clamp(19px,1.75vw,26px); line-height:1.4; margin:7px 0;}
+.rp-lead .rp-note {color:#d4e9e5; font-size:14px; line-height:1.65;}
+.rp-lead .rp-chip {background:#2c5655; color:#d9f6f2;}
+.rp-lead .rp-hero-value {border-left:1px solid #46706d; padding-left:24px; min-width:200px;}
+.rp-lead .rp-hero-value b {display:block; font-size:30px; color:#d0ef9a;}
+.rp-kpis {display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; margin-top:14px;}
+.rp-kpis article {background:white; border:1px solid #dce6e1; border-radius:13px; padding:15px 19px;}
+.rp-kpis article>div {display:flex; gap:8px; align-items:center; flex-wrap:wrap; color:#4a6365; font-size:14px;}
+.rp-kpis strong {display:block; font-size:clamp(20px,2.1vw,30px); font-weight:650; margin:4px 0;}
+.rp-kpis small {color:#617675; font-size:13px;}
+.rp-chip {font-size:11px; font-weight:600; color:#17695e; background:#e2f1ed;
+    padding:3px 6px; border-radius:5px; letter-spacing:.3px; white-space:nowrap; vertical-align:middle;}
+.rp-up, .rp-down, .rp-flat {font-weight:600; font-size:13px;}
+.rp-up {color:#007360;}
+.rp-down {color:#ae4c2b;}
+.rp-flat {color:#5f7075;}
+.rp-section {font-size:17px; font-weight:660; margin:0 0 9px;}
+.rp-bars {display:grid; grid-template-columns:minmax(100px,auto) 1fr auto; gap:12px; align-items:center; font-size:14px;}
+.rp-bars .track {position:relative; height:12px; background:#f1f4f2; border-radius:3px;}
+.rp-bars .track i {position:absolute; height:100%; border-radius:3px;}
+.rp-bars .track b {position:absolute; height:20px; width:1px; top:-4px; background:#829793;}
+.rp-bars strong {font-size:14px; text-align:right;}
+.rp-table {overflow-x:auto;}
+.rp-table table {width:100%; border-collapse:collapse; font-size:14px; white-space:nowrap;}
+.rp-table table :is(th,td) {border:0; text-align:right; padding:10px 8px; border-bottom:1px solid #e3eae7;}
+.rp-table table th {font-size:13px; color:#55706d; background:#f1f6f4; font-weight:500;}
+.rp-table table :is(th,td):first-child {text-align:left;}
+.rp-table .rp-sub {line-height:1.7; margin-top:12px;}
+.rp-detail {margin:0; font-size:14px; line-height:1.7; overflow-wrap:anywhere;}
+.rp-detail strong {font-size:24px; display:block; margin-bottom:3px; color:#00665c;}
+.rp-kicker {font-size:13px; color:#526e69; margin:8px 0 4px;}
+.rp-formula {background:#eff6f3; border-radius:10px; padding:12px 14px;}
+.rp-formula div {line-height:1.65; font-size:13px; overflow-wrap:anywhere; padding:3px 0;}
+.rp-formula div:last-child {font-weight:600; color:#00685c;}
+.st-key-rp_analysis, .st-key-rp_evidence {background:white;}
+@media(max-width:820px) {
+    .rp-kpis {grid-template-columns:1fr; gap:8px;}
+    .rp-kpis article {padding:12px 15px;}
+    .rp-brand span {font-size:17px;}
+    .rp-lead .rp-hero-value {border:none; padding:0;}
+    .rp-bars {gap:7px; font-size:12px;}
+    .rp-bars strong {font-size:12px;}
+    .rp-lead {padding:17px;}
+}
