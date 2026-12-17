@@ -1,15 +1,19 @@
-"""RetailPilot · 阶段 1：本地数据工作台。"""
+"""RetailPilot · 本地经营数据与分析工具。"""
+import json
+
 import altair as alt
 import pandas as pd
 import streamlit as st
 
+from agent import ask
+from model_adapter import ModelError, settings
 from data import CATALOG, TABLES, DataError, Snapshot, load_snapshot, previous
+from review import (
+    breakdown_text, country_note, country_rows, gbp, headline, large_text,
+    percent, review_month,
+)
 
 st.set_page_config(page_title="RetailPilot · 月度经营数据", page_icon="📊", layout="wide")
-
-
-def money(value):
-    return "—" if value is None else f"£{value:,.2f}"
 
 
 def month_label(key):
@@ -28,7 +32,7 @@ def trend(snapshot: Snapshot, selected: str):
         "月份": snapshot.expected,
         "value": amounts.astype(float).tolist(),
         "display": [
-            "缺少记录" if pd.isna(v) else f"{v:,.0f} 笔" if field == "orders" else money(v)
+            "缺少记录" if pd.isna(v) else f"{v:,.0f} 笔" if field == "orders" else gbp(v)
             for v in amounts
         ],
     })
@@ -52,11 +56,11 @@ def preview(snapshot: Snapshot, selected: str):
     rows = []
     for key in keys:
         row = snapshot.monthly.loc[key]
-        item = {"月份": key, "正向交易金额": money(row.positive_amount),
-                "订单数": f"{row.orders:,}", "平均订单金额": money(row.aov)}
+        item = {"月份": key, "正向交易金额": gbp(row.positive_amount),
+                "订单数": f"{row.orders:,}", "平均订单金额": gbp(row.aov)}
         if selected in snapshot.comparable or (len(keys) == 1 and selected in snapshot.p99.index):
             trimmed = snapshot.p99.loc[key]
-            item.update({"剔除大单后金额": money(trimmed.positive_amount_without_p99),
+            item.update({"剔除大单后金额": gbp(trimmed.positive_amount_without_p99),
                          "剔除后订单数": f"{trimmed.orders_without_p99:,}"})
         rows.append(item)
     st.dataframe(rows, hide_index=True, width="stretch")
@@ -73,6 +77,60 @@ def preview(snapshot: Snapshot, selected: str):
                 continue
             st.dataframe(subset.fillna("—").astype(str), hide_index=True, width="stretch")
         st.caption("月份已统一为 YYYY-MM。仅展示接入字段，缺上月依据的变化项显示为「—」。")
+
+
+def analysis(snapshot: Snapshot, selected: str):
+    if len(snapshot.period(selected)) == 1:
+        st.info(f"缺少 {previous(selected)} 的月表记录。可在经营概览中查看 {selected} 的单月数据。")
+        return
+
+    left, right = st.columns([3, 1])
+    focus = left.radio("补充分析", ["大单构成", "国家与地区"], horizontal=True)
+    countries = focus == "国家与地区"
+    limit = right.selectbox("展示前几名", [1, 3, 5, 10]) if countries else 5
+    report = review_month(selected, snapshot=snapshot,
+                          focus="countries" if countries else "large_orders", limit=limit)
+    results = report["results"]
+    comp = results.get("compare_large_orders")
+    if comp and comp["direction_reversed"]:
+        st.warning(headline(report))
+    else:
+        st.subheader(headline(report))
+    for error in report["errors"].values():
+        st.warning(error)
+
+    if decomp := results.get("decompose_change"):
+        st.markdown("#### 订单量和平均订单金额各影响了多少？")
+        st.write(breakdown_text(decomp))
+        st.caption("按两期均值拆分金额变化。两项使用原始精度对账，展示时各自四舍五入。")
+
+    if comp:
+        st.markdown("#### 同一阈值下的两期对照")
+        groups = [("全量", comp["full"]), ("剔除大单后", comp["without_p99"])]
+        explanation = results.get("explain_large_orders")
+        if explanation:
+            groups.append(("仅大单", explanation["large_orders"]))
+        st.dataframe([{
+            "订单范围": label, comp["previous_month"]: gbp(pair["previous"]),
+            selected: gbp(pair["current"]), "金额变化": gbp(pair["change"], signed=True),
+            "环比": percent(pair["rate"]),
+        } for label, pair in groups], hide_index=True, width="stretch")
+        st.caption(f"两期均剔除超过 £{comp['fixed_p99_threshold']:,.4f} 的订单。上期为零时不计算环比。")
+        if explanation:
+            st.write(large_text(explanation))
+
+    if ranking := results.get("rank_countries"):
+        st.markdown("#### 国家与地区贡献 · 全量正向交易")
+        st.dataframe([{
+            "国家或地区": item["country"], ranking["previous_month"]: gbp(item["previous"]),
+            selected: gbp(item["current"]), "金额变化": gbp(item["change"], signed=True),
+            "贡献率": percent(item["contribution_rate"], signed=False),
+        } for item in country_rows(ranking)], hide_index=True, width="stretch")
+        st.write(country_note(ranking))
+        st.caption("按金额变化从高到低排列。现有国家表无法按订单大小筛选。")
+    with st.expander("查看本次工具结果与来源"):
+        st.caption("本地 Python 计算。金额与比率以十进制字符串保留精度，比率 0.1 表示 10%。")
+        st.json(json.dumps(report, ensure_ascii=False, default=str), expanded=False)
 
 
 def sources(snapshot: Snapshot):
@@ -103,6 +161,37 @@ def sources(snapshot: Snapshot):
     st.dataframe(entries, hide_index=True, width="stretch", height=36 * (len(entries) + 1))
 
 
+def intelligent_query(snapshot, selected):
+    st.subheader("智能问数")
+    st.caption("单轮问答。问题中的月份独立于上方选月，结果由本地工具计算。")
+    try:
+        config = settings()
+    except ModelError as exc:
+        st.info(f"本地模式 · {exc} 保存后刷新页面。仍可在“经营分析”查看复盘。")
+        return
+    st.caption("已读取模型配置。提交后会向配置的服务发送问题、可选月份和必要的汇总事实。")
+    with st.form("ask_question"):
+        query = st.text_input("经营问题", placeholder=f"{selected} 的增长全靠大单吗？", max_chars=500)
+        submitted = st.form_submit_button("开始分析", type="primary")
+    if not submitted:
+        return
+    try:
+        with st.spinner("正在选择工具并核对数据…"):
+            result = ask(query, snapshot=snapshot, config=config)
+    except (ModelError, DataError) as exc:
+        st.warning(str(exc))
+        st.caption("本次没有生成模型问数结果。可切换到“经营分析”进行本地复盘。")
+        return
+    if result["errors"]:
+        st.warning("部分分析未完成，下方仅列出能核实的结果与原因。")
+    st.text(result["answer"])
+    st.caption(f"模型请求 {result['calls']} 次 · 工具完成 {len(result['results'])} 项 · 快照 {snapshot.version[:12]}")
+    with st.expander("查看本次调用与来源"):
+        for name, item in result["results"].items():
+            st.text(f"{name}  ·  {item['month']}  ·  {', '.join(item['sources'])}")
+            st.json(json.dumps(item, ensure_ascii=False, default=str), expanded=False)
+
+
 def main():
     try:
         snapshot = load_snapshot()
@@ -111,7 +200,7 @@ def main():
         st.info("核对 RETAILPILOT_DATA_DIR 指向的目录，其中应有 config.json 和 outputs/tables。")
         st.stop()
 
-    st.caption("RETAILPILOT　 /　 ONLINE RETAIL　　　　　　　　　本地数据模式 · 未调用模型")
+    st.caption("RETAILPILOT　 /　 ONLINE RETAIL　　　经营数据本地计算 · 仅智能问数提交时调用模型")
     header, picker = st.columns([3, 1], vertical_alignment="center")
     header.title("月度经营数据")
     selected = picker.selectbox("查看月份", snapshot.months, format_func=month_label,
@@ -121,17 +210,21 @@ def main():
     for warning in snapshot.warnings:
         st.warning(warning)
 
-    overview, details = st.tabs(["经营概览", "数据来源与指标字典"])
+    overview, review, ai, details = st.tabs(["经营概览", "经营分析", "智能问数", "数据来源与指标字典"])
     with overview:
         row = snapshot.monthly.loc[selected]
         amount, orders, average = st.columns(3)
-        amount.metric("正向交易金额", money(row.positive_amount), border=True)
+        amount.metric("正向交易金额", gbp(row.positive_amount), border=True)
         orders.metric("订单数", f"{row.orders:,} 笔", border=True)
-        average.metric("平均订单金额", money(row.aov), border=True)
+        average.metric("平均订单金额", gbp(row.aov), border=True)
         with st.container(border=True):
             trend(snapshot, selected)
         st.markdown("#### 月度记录")
         preview(snapshot, selected)
+    with review:
+        analysis(snapshot, selected)
+    with ai:
+        intelligent_query(snapshot, selected)
     with details:
         sources(snapshot)
 

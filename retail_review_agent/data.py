@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import io
 import json
@@ -91,8 +92,15 @@ def read_table(raw: bytes, name: str, expected: list[str]) -> pd.DataFrame:
     keys = spec["key"]
     metrics = list(spec["metrics"])
     try:
+        # Pandas renames duplicate headers (orders -> orders.1), hiding a source error.
+        reader = csv.reader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+        header = next((row for row in reader if row), [])
+        if len(header) != len(set(header)):
+            raise DataError("CSV 表头存在重复字段，请核对源文件。")
         df = pd.read_csv(io.BytesIO(raw), encoding="utf-8-sig", dtype=str, keep_default_na=False)
-    except (ValueError, UnicodeError) as exc:
+    except DataError:
+        raise
+    except (ValueError, csv.Error) as exc:
         raise DataError("无法解析，请检查 CSV 表头和 UTF-8 编码。") from exc
     missing = set(keys + metrics) - set(df.columns)
     if missing:
@@ -117,8 +125,9 @@ def read_table(raw: bytes, name: str, expected: list[str]) -> pd.DataFrame:
     for field in metrics:
         values = []
         for month, value in zip(df["month"], df[field]):
-            if field in CHANGE_FIELDS and previous(month) not in available:
-                values.append(None)  # No prior row to substantiate a precomputed change.
+            if field in CHANGE_FIELDS and (previous(month) not in available or not value.strip()):
+                # Missing breakdowns should not block a verified single-month query.
+                values.append(None)
                 continue
             if field.startswith("aov") and not value.strip():
                 values.append(None)  # Allowed only with a zero denominator, checked below.

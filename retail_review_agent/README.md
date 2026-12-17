@@ -1,8 +1,10 @@
 # RetailPilot ｜ 电商经营复盘助手
 
-目前可运行**阶段 1 · 数据工作台**。你可以选择月份、查看三项经营指标、切换月度走势、对照两期源字段，核对国家汇总与固定 P99 数据是否齐全。此版本读取本地汇总数据，不使用模型，不需要 API 密钥。自然语言问数和自动归因在后续阶段接入。
+目前可运行**本地经营复盘**，并提供可选的**单轮智能问数**入口。在“经营分析”中查看订单量与平均订单金额拆解、固定 P99 对照、大单增量或国家贡献。固定流程无需 API 密钥。使用兼容 Chat Completions 的模型时，先配置支持工具调用的服务。
 
-[六阶段计划与交付条件](docs/roadmap.md) · [第一阶段学习与面试笔记](docs/journal.md) · [数据字典](catalog.json)
+[异常验收与模型配置](docs/acceptance.md) · [模型适配器](model_adapter.py) · [问数流程](agent.py)
+
+[六阶段计划与交付条件](docs/roadmap.md) · [开发记录](docs/journal.md) · [第二阶段推导与面试练习](docs/phase2.md) · [数据字典](catalog.json)
 
 ## 在这台电脑上打开
 
@@ -40,6 +42,13 @@ git/
 └── retail_review_agent/
     ├── app.py                        Streamlit 交互入口
     ├── data.py                       读取、主键检查、对账和终端入口
+    ├── policy.py                     日期、查询口径、分母与方向规则
+    ├── tools.py                      五个只读经营分析函数
+    ├── review.py                     工具组合、中文摘要和命令行入口
+    ├── agent.py                      单轮问数、范围校验与补查
+    ├── model_adapter.py              本机配置和兼容模型 HTTP 接口
+    ├── live_check.py                 显式调用真实模型的独立联调入口
+    ├── tests/                        使用临时副本和模拟接口的离线验收
     ├── catalog.json                  本版允许使用的指标、别名和口径
     ├── docs/                         路线与开发记录，handoff 仅本机保留
     └── .streamlit/config.toml        本地监听与主题
@@ -52,7 +61,39 @@ $env:RETAILPILOT_DATA_DIR = '..\online_retail_project'
 .\.venv\Scripts\python.exe -X utf8 data.py --month 2011-08
 ```
 
-也可给命令行入口单次传 `--data-dir`。优先级为命令参数、环境变量、项目默认位置。此版本不读取 `.env`。配置文件与三张表要来自同一批导出，整批替换后刷新页面。若数据观测期发生变化，也要更新字典中的观测截止日和口径版本。
+也可给数据和固定复盘命令行入口单次传 `--data-dir`。数据路径优先级为命令参数、环境变量、项目默认位置。只有模型配置会读取 `.env`。配置文件与三张表要来自同一批导出，整批替换后刷新页面。若数据观测期发生变化，也要更新字典中的观测截止日和口径版本。
+
+## 智能问数与自动化验收
+
+先运行 `.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v`。本机已通过 42 项离线检查，其中模型响应使用模拟接口。按照[配置说明](docs/acceptance.md)填写本机 `.env` 后，运行 `.\.venv\Scripts\python.exe -X utf8 live_check.py` 单独确认服务可用性。真实联调会产生 API 请求。
+
+“智能问数”每次都需要写明目标月。它最多发起两次模型请求并执行四个只读工具，未配置或服务失败时仍可使用“经营分析”。
+
+## 第二阶段运行与验收
+
+从 PowerShell 运行以下命令。省略月份时使用配置里的焦点月。
+
+```powershell
+Set-Location -LiteralPath 'D:\Git Bash\git\retail_review_agent'
+.\.venv\Scripts\python.exe -X utf8 review.py --month 2011-11
+.\.venv\Scripts\python.exe -X utf8 review.py --month 2011-08
+.\.venv\Scripts\python.exe -X utf8 review.py --month 2011-11 --focus countries --limit 1
+.\.venv\Scripts\python.exe -X utf8 review.py --tool get_monthly --month 2011-11 --metric 订单量
+.\.venv\Scripts\python.exe -X utf8 review.py --all-months
+```
+
+用 `--tool` 单独调用任一工具。组合复盘加 `--json` 可查看成功结果、来源和错误。金额与比率以十进制字符串输出，订单数为整数，比率 0.1 表示 10%，不可计算的比率为 null。支持与数据入口相同的 `--data-dir`。
+
+| 在“经营分析”中操作 | 当前数据快照应显示 |
+| --- | --- |
+| 11 月 → 大单构成 | 金额变化 +£354,517.03。订单量项 +£405,071.64，平均订单金额项 −£50,554.61。大单贡献 61.27%，剔除后仍增 14.27% |
+| 8 月 → 大单构成 | 首句提示方向反转，全量 +5.55%，剔除后 −4.75%。对照期为 7 月 |
+| 7 月 → 大单构成 | 反向案例。全量 −5.58%，剔除后 +5.79% |
+| 11 月 → 国家与地区 → 展示前 1 名 | 英国 +£386,371.20，贡献率 108.99%，其余合计 −£31,854.17 |
+| 1 月 → 经营分析 | 缺上期时引导查看单月。不得将上游预填环比作为已核实的比较 |
+| 展开工具结果 | 结果包含月份、源表、字段、数据快照和原精度值。明细证据编号留待阶段 3 |
+
+可另用命令行把 `--month` 改为 `2011-12`，或将单月查询的 `--metric` 改为 `利润`。预期均会明确解释数据限制。更多边界与计算口径见[第二阶段手册](docs/phase2.md)。
 
 ## 第一阶段验收
 
