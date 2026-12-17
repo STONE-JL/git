@@ -142,6 +142,17 @@ class AgentCases(unittest.TestCase):
         with self.assertRaises(ModelError):
             self.ask()
 
+    def test_auth_error_uses_only_known_codes(self):
+        for code, hint in (("invalid_api_key", "同一服务商"), ("ip_not_authorized", "IP"),
+                           ("unknown-" + FAKE.key, "身份验证失败"), (None, "身份验证失败")):
+            with self.subTest(code=code):
+                response = Mock(status_code=401)
+                response.json.return_value = {"error": {"code": code, "message": FAKE.key}}
+                self.post.return_value = response
+                with self.assertRaisesRegex(ModelError, hint) as exc:
+                    self.ask()
+                self.assertNotIn(FAKE.key, str(exc.exception))
+
     def test_network_errors_and_partial_answer(self):
         for fault in (requests.Timeout(FAKE.key), requests.ConnectionError(FAKE.key)):
             self.post.side_effect = fault

@@ -4,7 +4,7 @@
 
 **当前进度**　已实现五个只读经营工具和固定复盘页面。可查看订单量与平均订单金额拆解、固定 P99 对照及国家贡献。新增“智能问数”入口，通过兼容 Chat Completions 的接口发起单轮问数和补查。未配置时可使用本地分析。
 
-**验收状态**　42 项离线验收通过，包含模拟工具调用及服务异常。真实模型联调需要本机服务配置。跨轮追问、逐项证据编号和月报仍在计划中。[查看验收、模型配置与联调命令](retail_review_agent/docs/acceptance.md)
+**验收状态**　43 项离线验收通过，包含模拟工具调用及服务异常。真实模型联调需要有效的服务配置。跨轮追问、逐项证据编号和月报仍在计划中。[查看验收、模型配置与联调命令](retail_review_agent/docs/acceptance.md)
 
 [安装、运行与验收](retail_review_agent/README.md) · [五个工具与案例推导](retail_review_agent/docs/phase2.md) · [开发路线](retail_review_agent/docs/roadmap.md) · [开发记录](retail_review_agent/docs/journal.md)
 

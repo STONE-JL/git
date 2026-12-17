@@ -70,6 +70,20 @@ def _unique_keys(items):
     return result
 
 
+def _auth_hint(response):
+    # Provider messages may echo parts of a credential. Only match fixed codes.
+    try:
+        code = response.json()["error"]["code"]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        code = None
+    if code == "invalid_api_key":
+        return ("服务拒绝了当前密钥（invalid_api_key）。请确认 API 地址、模型名和密钥"
+                "来自同一服务商，再在本机更换完整有效的密钥。")
+    if code == "ip_not_authorized":
+        return "当前请求 IP 未获授权，请检查服务商的项目 IP 白名单。"
+    return "模型身份验证失败，请检查服务地址、密钥和项目权限。"
+
+
 def call_model(config, instruction, question, tools):
     payload = {
         "model": config.model,
@@ -89,13 +103,13 @@ def call_model(config, instruction, question, tools):
 
     errors = {
         400: "请核对模型是否支持 Chat Completions 的 tools 参数。",
-        401: "模型身份验证失败，请检查本机密钥。",
         403: "当前账号没有使用该模型的权限。",
         404: "请检查服务地址的版本路径和模型名称。",
         429: "服务限流或额度不足，请核对后再试。",
     }
     if response.status_code != 200:
-        detail = errors.get(response.status_code, "服务暂不可用，请检查接口配置。")
+        detail = (_auth_hint(response) if response.status_code == 401 else
+                  errors.get(response.status_code, "服务暂不可用，请检查接口配置。"))
         raise ModelError(f"模型接口 HTTP {response.status_code}。{detail}")
     try:
         message = response.json()["choices"][0]["message"]

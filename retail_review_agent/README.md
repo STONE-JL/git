@@ -65,7 +65,7 @@ $env:RETAILPILOT_DATA_DIR = '..\online_retail_project'
 
 ## 智能问数与自动化验收
 
-先运行 `.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v`。本机已通过 42 项离线检查，其中模型响应使用模拟接口。按照[配置说明](docs/acceptance.md)填写本机 `.env` 后，运行 `.\.venv\Scripts\python.exe -X utf8 live_check.py` 单独确认服务可用性。真实联调会产生 API 请求。
+先运行 `.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v`。本机已通过 43 项离线检查，其中模型响应使用模拟接口。按照[配置说明](docs/acceptance.md)填写本机 `.env` 后，运行 `.\.venv\Scripts\python.exe -X utf8 live_check.py` 单独确认服务可用性。真实联调会产生 API 请求。
 
 “智能问数”每次都需要写明目标月。它最多发起两次模型请求并执行四个只读工具，未配置或服务失败时仍可使用“经营分析”。
 
