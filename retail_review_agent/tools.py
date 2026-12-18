@@ -29,7 +29,9 @@ def get_monthly(month: str, *, metric: str | None = None, snapshot: Snapshot | N
     fields = monthly_fields(metric)
     row = data.monthly.loc[month]
     values = {key: int(row[key]) if key == "orders" else row[key] for key in fields}
-    return _result(data, "get_monthly", month, None, {"monthly": fields}, **values)
+    # AOV can be verified from both inputs, even if only the average was requested.
+    source_fields = monthly_fields(None) if "aov" in fields else fields
+    return _result(data, "get_monthly", month, None, {"monthly": source_fields}, **values)
 
 
 def decompose_change(month: str, *, snapshot: Snapshot | None = None) -> dict:
@@ -94,7 +96,7 @@ def explain_large_orders(month: str, *, snapshot: Snapshot | None = None) -> dic
                    large_orders=large, contribution_rate=ratio(large["change"], full["change"]))
 
 
-def rank_countries(month: str, limit: int = 5, *, scope: str = "all",
+def rank_countries(month: str, limit: int = 5, *, scope: str = "all", country_filter: str | None = None,
                    snapshot: Snapshot | None = None) -> dict:
     """按金额净变化从高到低排列。剩余国家独立汇总，不能用倒挤的差额代替。"""
     require_country_scope(scope, limit)
@@ -123,7 +125,15 @@ def rank_countries(month: str, limit: int = 5, *, scope: str = "all",
         item["zero_filled_months"] = [k for k in (prior, month) if country not in amounts[k]]
         countries.append(item)
     countries.sort(key=lambda item: (-item["change"], item["country"]))
-    top, remaining = countries[:limit], countries[limit:]
+    if country_filter is None:
+        top, remaining = countries[:limit], countries[limit:]
+    else:
+        if limit != 1:
+            raise DataError("指定国家时只能对照该国家与其余地区。")
+        top = [r for r in countries if r["country"] == country_filter]
+        if not top:
+            raise DataError("所选国家在这两个月都没有记录，无法计算其贡献。")
+        remaining = [r for r in countries if r["country"] != country_filter]
     rest = entry("其余合计", sum((r["previous"] for r in remaining), zero),
                  sum((r["current"] for r in remaining), zero))
     rest["count"] = len(remaining)
@@ -132,7 +142,8 @@ def rank_countries(month: str, limit: int = 5, *, scope: str = "all",
     return _result(data, "rank_countries", month, prior,
                    {"country": ("country", "positive_amount", "orders"),
                     "monthly": ("positive_amount", "orders")},
-                   amount_change=total, limit=limit, countries=top, other=rest)
+                   amount_change=total, limit=limit, countries=top, other=rest,
+                   country_filter=country_filter)
 
 
 # 对外只暴露明确列出的函数，避免把任意字符串当作函数名执行。

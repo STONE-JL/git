@@ -54,6 +54,18 @@
 .rp-formula div {line-height:1.65; font-size:13px; overflow-wrap:anywhere; padding:3px 0;}
 .rp-formula div:last-child {font-weight:600; color:#00685c;}
 .st-key-rp_analysis, .st-key-rp_evidence {background:white;}
+
+.st-key-rp_question, .st-key-rp_answer, .st-key-rp_query_evidence {background:white;}
+.rp-prompt {font-size:22px; font-weight:650; letter-spacing:-.2px; color:#123f3c;}
+.rp-question {border-radius:12px; background:#103e3e; padding:18px 20px; color:white;}
+.rp-question small {display:block; font-size:13px; color:#bce6db; margin-bottom:6px;}
+.rp-question strong {display:block; font-weight:600; font-size:20px; overflow-wrap:anywhere;}
+.st-key-rp_answer [data-testid="stText"] {font-size:15px; line-height:1.95;
+    white-space:pre-wrap; overflow-wrap:anywhere; font-family:inherit; color:#183338;}
+.rp-path {display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:4px;}
+.rp-path span {font-size:13px; color:#14584d; background:#e7f3ef; border-radius:6px; padding:6px 9px;}
+.rp-path b {color:#778e87; font-size:13px; font-weight:500;}
+
 @media(max-width:820px) {
     .rp-kpis {grid-template-columns:1fr; gap:8px;}
     .rp-kpis article {padding:12px 15px;}

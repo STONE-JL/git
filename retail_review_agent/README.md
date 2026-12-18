@@ -1,10 +1,10 @@
 # RetailPilot ｜ 电商经营复盘助手
 
-默认打开**月度复盘**。本机 Python 计算金额变化、订单量与平均订单金额拆解、固定 P99 对照和国家贡献。可按编号核对原值并下载 JSON 证据，无需 API 密钥。单轮智能问数使用独立的模型配置，真实接口鉴权仍待验证。
+默认打开**月度复盘**。本机 Python 计算金额变化、订单量与平均订单金额拆解、固定 P99 对照和国家贡献。可按编号核对原值并下载 JSON 证据，无需 API 密钥。单轮智能问数已在本机用 Qwen3 4B 通过真实工具调用测试，无需 OpenAI 余额。[本机模型与实测记录](docs/local-model.md)
 
 [第三阶段学习与复现手册](docs/phase3.md) · [复盘页截图](output/playwright/retailpilot-phase3.png)
 
-[异常验收与模型配置](docs/acceptance.md) · [模型适配器](model_adapter.py) · [问数流程](agent.py)
+[第四阶段学习与演示手册](docs/phase4.md) · [异常验收与模型配置](docs/acceptance.md) · [模型适配器](model_adapter.py) · [问数流程](agent.py)
 
 [六阶段计划与交付条件](docs/roadmap.md) · [开发记录](docs/journal.md) · [第二阶段推导与面试练习](docs/phase2.md) · [数据字典](catalog.json)
 
@@ -14,10 +14,10 @@
 
 ```powershell
 Set-Location -LiteralPath 'D:\Git Bash\git\retail_review_agent'
-.\.venv\Scripts\python.exe -m streamlit run app.py
+.\start_local.ps1 -App
 ```
 
-浏览器打开终端打印的 URL。当前配置只监听本机。手动启动时按 Ctrl+C 结束进程。若 8501 已占用，先看已有页面，或在命令末尾加 `--server.port 8502`。使用虚拟环境内的 Python 可以省去激活脚本，也避免装到另一个解释器。
+这个命令会启动或复用 Qwen3 服务，并在当前终端运行 Streamlit。浏览器打开终端打印的地址。按 Ctrl+C 结束前台网页服务，运行 `.\start_local.ps1 -Stop` 释放模型内存。如果只想使用固定复盘和本地示例，可单独运行 `.\.venv\Scripts\python.exe -m streamlit run app.py`。
 
 ## 从零复现
 
@@ -30,6 +30,8 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -X utf8 data.py
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
+
+以上命令先启动数据工作台。在新电脑上启用本机问数，请先按 Ctrl+C 退出，再按[本机安装步骤](docs/local-model.md)下载并运行模型。
 
 锁文件记录本机安装的完整版本。若换平台或 Python 小版本，可在新环境用 `-m pip install -r requirements.txt` 安装直接依赖的兼容版本。不要复制别人的虚拟环境。
 
@@ -50,9 +52,14 @@ git/
     ├── facts.py                      编号、校验、原值、公式与 JSON 导出
     ├── review_page.py                月度复盘与依据面板
     ├── review.css                    复盘页样式
+    ├── intent.py                     明确月份、指标、筛选条件和业务边界
     ├── agent.py                      单轮问数、范围校验与补查
+    ├── answers.py                    根据本次事实生成逐项引用的回答
+    ├── query_page.py                 模型问数、本地示例和工具步骤
     ├── model_adapter.py              本机配置和兼容模型 HTTP 接口
     ├── live_check.py                 显式调用真实模型的独立联调入口
+    ├── setup_local.py                下载并核验 Windows 推理程序与模型
+    ├── start_local.ps1               启动本机模型与工作台，或停止模型
     ├── tests/                        使用临时副本和模拟接口的离线验收
     ├── catalog.json                  本版允许使用的指标、别名和口径
     ├── docs/                         路线与开发记录，handoff 仅本机保留
@@ -78,11 +85,19 @@ $env:RETAILPILOT_DATA_DIR = '..\online_retail_project'
 
 详细的验收步骤、常见误读和版本规则见[第三阶段手册](docs/phase3.md)。
 
-## 智能问数与自动化验收
+## 第四阶段运行与验收
 
-先运行 `.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v`。阶段 2 已通过 43 项离线检查，其中模型响应使用模拟接口。按照[配置说明](docs/acceptance.md)填写本机 `.env` 后，运行 `.\.venv\Scripts\python.exe -X utf8 live_check.py` 单独确认服务可用性。真实联调会产生 API 请求。
+打开“智能问数”。无需配置即可使用“本地示例”。点击预设任务后，程序读取当前选月的真实数据，展示结果和对应编号。可在右侧核对公式或下载证据。这个模式不请求模型。
 
-“智能问数”每次都需要写明目标月。它最多发起两次模型请求并执行四个只读工具，未配置或服务失败时仍可使用“月度复盘”。
+运行 `.\start_local.ps1 -App` 后打开“模型问数”，确认显示“本机推理 · Qwen3 4B”。点击推荐问题可填入并编辑，提交时才发起请求。问题中须给出一个目标月。程序验证模型选择的函数和参数，最多发起两次模型请求并执行四个只读工具。切换证据时沿用当前结果，不再调用模型。进入新问题时不继承历史意图。
+
+[问数流程、演示问题与面试练习](docs/phase4.md) · [本地示例截图](output/playwright/retailpilot-phase4.png)
+
+### 自动化验收与真实联调
+
+运行 `.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v`，当前 75 项离线检查通过。另在项目 `.env` 设置 `RETAILPILOT_PROVIDER=local` 并启动模型后，执行 `.\.venv\Scripts\python.exe -X utf8 live_check.py`。两题共 3 次本地模型请求，逐项核对 F02 与 F09。若主动配置[外部模型](docs/acceptance.md)，调用可能产生费用。
+
+本机模型未运行时会提示启动服务，程序不会自动切换到外部 API。仍可手动选择“本地示例”或“月度复盘”。
 
 ## 第二阶段运行与验收
 

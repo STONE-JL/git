@@ -181,14 +181,15 @@ def _sources(fact):
         st.caption("补零行由程序标记，源表中没有该行。")
 
 
-def _evidence(book):
+def render_evidence(book, *, key_prefix="review", citations=None):
     ctx, facts = book.context, book.facts
-    labels = {facts[code].ref: f"{code}　{facts[code].title}" for code in sorted(facts)}
-    default = next(code for code in ("F09", "C01", "F01") if code in facts)
+    codes = sorted(facts) if citations is None else list(citations)
+    labels = {facts[code].ref: f"{code}　{facts[code].title}" for code in codes}
+    default = next((code for code in ("F09", "C01", "F01") if code in codes), codes[0])
     st.html('<div class="rp-section">核对计算依据</div>')
     ref = st.selectbox("选择证据编号", list(labels), format_func=labels.get,
                        index=list(labels).index(facts[default].ref),
-                       key="evidence_" + ctx["review_id"], label_visibility="collapsed")
+                       key=f"{key_prefix}_evidence_{ctx['review_id']}", label_visibility="collapsed")
     fact = book.resolve(ref)
     answer = _answer(ref.split("-")[0], fact)
     steps = "".join(f"<div>{escape(step)}</div>" for step in fact.formulas)
@@ -206,7 +207,8 @@ def _evidence(book):
         st.write(CATALOG["scope"])
         st.code(ctx["snapshot"], language=None)
         st.json(json.dumps(book.report["results"][fact.tool], ensure_ascii=False, default=str), expanded=False)
-    st.download_button("下载本次复盘的全部证据", book.to_json(),
+    st.download_button("下载本次复盘的全部证据" if citations is None else "下载本次问数证据",
+                       book.to_json(), key=f"{key_prefix}_download_{ctx['review_id']}",
                        file_name=f"RetailPilot-{ctx['review_id']}.json",
                        mime="application/json", on_click="ignore", width="stretch")
 
@@ -240,4 +242,4 @@ def render_review(snapshot: Snapshot, selected: str):
             st.write("选择 F01 查看正向交易金额，选择 F02 查看订单数。用金额除以订单数，可核对 F03 平均订单金额。")
         st.caption("正向交易金额不等于利润。变化拆解只能描述金额构成，判断促销效果还需要触达和对照数据。")
     with right.container(border=True, key="rp_evidence"):
-        _evidence(book)
+        render_evidence(book)

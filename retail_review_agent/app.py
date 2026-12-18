@@ -1,12 +1,10 @@
 """RetailPilot · 本地经营数据与分析工具。"""
-import json
 
 import altair as alt
 import pandas as pd
 import streamlit as st
 
-from agent import ask
-from model_adapter import ModelError, settings
+from query_page import intelligent_query
 from data import CATALOG, TABLES, DataError, Snapshot, load_snapshot, previous
 from review import gbp
 from review_page import brand, render_review
@@ -103,37 +101,6 @@ def sources(snapshot: Snapshot):
             entries.append({"名称": title, "单位": unit, "常见问法": aliases,
                             "定义": definition, "来源": spec["file"], "字段": field})
     st.dataframe(entries, hide_index=True, width="stretch", height=36 * (len(entries) + 1))
-
-
-def intelligent_query(snapshot, selected):
-    st.subheader("智能问数")
-    st.caption("单轮问答。问题中的月份独立于上方选月，结果由本地工具计算。")
-    try:
-        config = settings()
-    except ModelError as exc:
-        st.info(f"本地模式 · {exc} 保存后刷新页面。仍可在“月度复盘”查看复盘。")
-        return
-    st.caption("已读取模型配置。提交后会向配置的服务发送问题、可选月份和必要的汇总事实。")
-    with st.form("ask_question"):
-        query = st.text_input("经营问题", placeholder=f"{selected} 的增长全靠大单吗？", max_chars=500)
-        submitted = st.form_submit_button("开始分析", type="primary")
-    if not submitted:
-        return
-    try:
-        with st.spinner("正在选择工具并核对数据…"):
-            result = ask(query, snapshot=snapshot, config=config)
-    except (ModelError, DataError) as exc:
-        st.warning(str(exc))
-        st.caption("本次没有生成模型问数结果。可切换到“月度复盘”进行本地复盘。")
-        return
-    if result["errors"]:
-        st.warning("部分分析未完成，下方仅列出能核实的结果与原因。")
-    st.text(result["answer"])
-    st.caption(f"模型请求 {result['calls']} 次 · 工具完成 {len(result['results'])} 项 · 快照 {snapshot.version[:12]}")
-    with st.expander("查看本次调用与来源"):
-        for name, item in result["results"].items():
-            st.text(f"{name}  ·  {item['month']}  ·  {', '.join(item['sources'])}")
-            st.json(json.dumps(item, ensure_ascii=False, default=str), expanded=False)
 
 
 def main():

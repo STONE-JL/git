@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
+import re
 from urllib.parse import urlsplit
 
 import requests
@@ -20,6 +21,11 @@ class Settings:
     endpoint: str
     model: str
     key: str = field(repr=False)
+    local: bool = False
+
+
+PROVIDER = "RETAILPILOT_PROVIDER"
+LOCAL = Settings("http://127.0.0.1:18081/v1/chat/completions", "qwen3-4b-instruct-2507", "", local=True)
 
 
 def settings(path=None):
@@ -32,11 +38,16 @@ def settings(path=None):
         raise ModelError("无法读取本机 .env，请检查文件权限及 UTF-8 编码。") from None
     for line in lines:
         key, sep, value = line.partition("=")
-        if sep and key.strip() in REQUIRED:
+        if sep and key.strip() in (*REQUIRED, PROVIDER):
             value = value.strip()
             if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
                 value = value[1:-1].strip()
             values[key.strip()] = value
+    provider = (os.getenv(PROVIDER, "").strip() or values.get(PROVIDER, "api")).lower()
+    if provider == "local":
+        return LOCAL
+    if provider != "api":
+        raise ModelError("RETAILPILOT_PROVIDER 仅支持 local 或 api，已停止请求。")
     # Never combine a credential from one profile with another profile's server.
     env = {key: os.getenv(key, "").strip() for key in REQUIRED}
     if any(env.values()):
@@ -84,18 +95,83 @@ def _auth_hint(response):
     return "模型身份验证失败，请检查服务地址、密钥和项目权限。"
 
 
-def call_model(config, instruction, question, tools):
-    payload = {
-        "model": config.model,
-        "messages": [{"role": "system", "content": instruction},
-                     {"role": "user", "content": question}],
-        "tools": tools, "tool_choice": "auto", "stream": False,
-    }
+def _limit_hint(response):
+    """Classify HTTP 429 without exposing raw provider messages, IDs or headers."""
+    unknown = "未识别具体限制，请核对 API 额度和请求速率。"
     try:
-        response = requests.post(
-            config.endpoint, headers={"Authorization": "Bearer " + config.key},
-            json=payload, timeout=(8, 40), allow_redirects=False,
-        )
+        error = response.json()["error"]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return unknown
+    if not isinstance(error, dict):
+        return unknown
+    code, kind = error.get("code"), error.get("type")
+    limits = {
+        "credit_balance_exhausted": "组织的预付额度已用完，请核对 API 余额。",
+        "organization_spend_limit_exceeded": "组织已达到支出上限。",
+        "project_spend_limit_exceeded": "项目已达到支出上限。",
+        "api_key_spend_limit_exceeded": "当前 API 密钥已达到支出上限。",
+        "organization_usage_limit_exceeded": "组织已达到 API 用量上限。",
+    }
+    if isinstance(code, str) and code in limits:
+        return f"（{code}）{limits[code]}"
+    if code in ("rate_limit_exceeded", "slow_down") or kind == "rate_limit_error":
+        delay = response.headers.get("Retry-After")
+        if isinstance(delay, str) and re.fullmatch(r"[0-9]{1,6}", delay):
+            return f"请求速率受限，请至少等待 {int(delay)} 秒后再试。"
+        return "请求速率受限，请降低请求频率后再试。"
+    if code == "insufficient_quota" or kind == "insufficient_quota":
+        return "（insufficient_quota）API 可用额度不足，请核对所属组织的余额和用量限制。"
+    return unknown
+
+
+def _local_request(config, payload):
+    """Never forward credentials, use the system proxy or fail over to a paid provider."""
+    if config != LOCAL:
+        raise ModelError("本地模型配置不匹配，未发送请求。")
+    if payload is None:
+        raise ModelError("本地模式不需要云端鉴权。可运行 live_check.py --orders-only 验证工具调用。")
+    try:
+        with requests.Session() as session:
+            session.trust_env = False
+            response = session.post(LOCAL.endpoint, json=payload, timeout=(3, 120),
+                                    allow_redirects=False)
+    except requests.Timeout:
+        raise ModelError("本地模型响应超时，请检查电脑负载后再试。") from None
+    except requests.RequestException:
+        raise ModelError("本机 Qwen 服务未连接。请在项目目录运行 .\\start_local.ps1。") from None
+    if response.status_code != 200:
+        raise ModelError(f"本地推理服务 HTTP {response.status_code}，请确认模型已加载并支持工具调用。")
+    return response
+
+
+def _request(config, *, payload=None):
+    """Local calls never inherit remote transport settings."""
+    if config.local:
+        return _local_request(config, payload)
+    headers = {"Authorization": "Bearer " + config.key}
+    try:
+        if payload is None:
+            if config.endpoint != "https://api.openai.com/v1/chat/completions":
+                raise ModelError("只读模型检查仅支持 OpenAI 官方接口，未发送请求。")
+            if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", config.model)
+                    or config.model.startswith("sk-") or config.key == config.model):
+                raise ModelError("请核对模型标识，未发送请求。")
+            response = requests.get(
+                "https://api.openai.com/v1/models/" + config.model, headers=headers,
+                timeout=(8, 20), allow_redirects=False,
+            )
+        else:
+            response = requests.post(
+                config.endpoint, headers=headers, json=payload, timeout=(8, 40), allow_redirects=False,
+            )
+    except requests.exceptions.ProxyError:
+        raise ModelError("代理连接失败，请检查当前进程的代理设置和本机代理服务。") from None
+    except requests.exceptions.SSLError:
+        raise ModelError("TLS 证书校验或握手失败，请检查证书和网络配置。") from None
+    except requests.ConnectTimeout:
+        raise ModelError("建立连接超时，未能确认鉴权结果。") from None
+    except requests.ReadTimeout:
+        raise ModelError("等待响应超时，未能确认请求结果。") from None
     except requests.Timeout:
         raise ModelError("模型请求超时，请稍后重试。") from None
     except (requests.RequestException, UnicodeError, ValueError):
@@ -103,14 +179,42 @@ def call_model(config, instruction, question, tools):
 
     errors = {
         400: "请核对模型是否支持 Chat Completions 的 tools 参数。",
-        403: "当前账号没有使用该模型的权限。",
+        403: "服务拒绝访问，请检查当前项目的接口和模型权限。",
         404: "请检查服务地址的版本路径和模型名称。",
-        429: "服务限流或额度不足，请核对后再试。",
     }
     if response.status_code != 200:
-        detail = (_auth_hint(response) if response.status_code == 401 else
-                  errors.get(response.status_code, "服务暂不可用，请检查接口配置。"))
+        if response.status_code == 401:
+            detail = _auth_hint(response)
+        elif response.status_code == 429:
+            detail = _limit_hint(response)
+        else:
+            detail = errors.get(response.status_code, "服务暂不可用，请检查接口配置。")
         raise ModelError(f"模型接口 HTTP {response.status_code}。{detail}")
+    return response
+
+
+def check_model_access(config):
+    """Fetch metadata once. Success does not imply permission to generate answers."""
+    response = _request(config)
+    try:
+        data = response.json()
+        if not isinstance(data, dict) or data.get("object") != "model" or data.get("id") != config.model:
+            raise ValueError
+    except (ValueError, TypeError, RecursionError):
+        raise ModelError("模型信息与配置不匹配或响应异常，无法确认模型访问权限。") from None
+
+
+def call_model(config, instruction, question, tools):
+    payload = {
+        "model": config.model,
+        "messages": [{"role": "system", "content": instruction},
+                     {"role": "user", "content": question}],
+        "tools": tools, "tool_choice": "auto", "stream": False,
+    }
+    if config.local:
+        payload.update(temperature=0, max_tokens=256, tool_choice="required",
+                       parallel_tool_calls=False)
+    response = _request(config, payload=payload)
     try:
         message = response.json()["choices"][0]["message"]
         calls = message["tool_calls"]

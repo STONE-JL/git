@@ -11,7 +11,7 @@ from streamlit.testing.v1 import AppTest
 
 from agent import ask
 from data import DataError, HERE, load_snapshot
-from model_adapter import ModelError, REQUIRED, Settings, settings
+from model_adapter import ModelError, PROVIDER, REQUIRED, Settings, settings
 
 FAKE = Settings("https://model.invalid/v1/chat/completions", "demo", "test-only")
 QUESTION = "2011 年 11 月增长全靠大单吗？"
@@ -36,7 +36,7 @@ class AgentCases(unittest.TestCase):
 
     def setUp(self):
         self.post = self.enterContext(patch("model_adapter.requests.post"))
-        self.enterContext(patch.dict(os.environ, {key: "" for key in REQUIRED}))
+        self.enterContext(patch.dict(os.environ, {key: "" for key in (*REQUIRED, PROVIDER)}))
 
     def ask(self, question=QUESTION):
         return ask(question, snapshot=self.data, config=FAKE)
@@ -168,7 +168,8 @@ class AgentCases(unittest.TestCase):
 
     def test_form_uses_model_only_on_submit(self):
         self.post.return_value = reply("get_monthly", {"month": "2011-11", "metric": "orders"})
-        with patch.dict(os.environ, dict(zip(REQUIRED, [FAKE.endpoint, FAKE.model, FAKE.key]))):
+        fake_env = dict(zip(REQUIRED, [FAKE.endpoint, FAKE.model, FAKE.key]))
+        with patch.dict(os.environ, {**fake_env, PROVIDER: "api"}):
             page = AppTest.from_file(str(HERE / "app.py"), default_timeout=20).run()
             self.assertFalse(page.exception)
             self.post.assert_not_called()

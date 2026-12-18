@@ -1,4 +1,4 @@
-"""Evidence for the fixed review. Short labels are local to one review only."""
+"""Evidence for local reviews and single-turn queries. Short labels are local to one book."""
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 import hashlib
@@ -80,6 +80,8 @@ def _monthly(snapshot, periods, results, add):
     split = results.get("decompose_change")
     for code, column, metric in (("F01", "positive_amount", "amount"),
                                  ("F02", "orders", "orders"), ("F03", "aov", "aov")):
+        if column not in current:
+            continue  # A single-metric query must not manufacture the other two facts.
         label, _, unit, meaning = TABLES["monthly"]["metrics"][column]
         fields = ["positive_amount", "orders", "aov"] if column == "aov" else [column]
         rows = _inputs(snapshot, "monthly", periods if split else periods[-1:], fields)
@@ -190,9 +192,13 @@ def _countries(snapshot, periods, ranking, add):
         ]
         if any(r["zero_filled"] for r in rows):
             steps.append("已先核对两月国家合计。标记“补零”的国家当月无源行，按 0 参与计算。")
-        criteria = f"全量正向交易 · 按金额变化降序 · 前 {ranking['limit']} 名"
+        if target := ranking.get("country_filter"):
+            criteria = f"全量正向交易 · {target}" + (" 以外的地区" if remainder else "")
+        else:
+            criteria = f"全量正向交易 · 按金额变化降序 · 前 {ranking['limit']} 名"
+            criteria += "以外的地区" if remainder else f" · 第 {i} 名"
         add("C00" if remainder else f"C{i:02}", f"{item['country']} · 金额贡献", "£",
-            "rank_countries", criteria + ("以外的地区" if remainder else f" · 第 {i} 名"),
+            "rank_countries", criteria,
             {key: item[key] for key in ("previous", "current", "change", "contribution_rate")},
             steps, rows + totals)
 
@@ -200,8 +206,26 @@ def _countries(snapshot, periods, ranking, add):
 def build_evidence(snapshot: Snapshot, month: str, *, focus="large_orders", limit=5) -> EvidenceBook:
     """Run one fixed review and bind all facts to its exact input context."""
     report = review_month(month, snapshot=snapshot, focus=focus, limit=limit)
-    periods = snapshot.period(month)
+    return evidence_from_report(snapshot, report, focus=focus, limit=limit)
+
+
+def evidence_from_report(snapshot: Snapshot, report: dict, *, focus: str, limit=None,
+                         mode="review", metric=None) -> EvidenceBook:
+    """Bind the completed tool calls without rerunning them or filling failed steps."""
+    month = report["month"]
+    periods = [month] if focus == "single" else snapshot.period(month)
     results = report["results"]
+    if not results.get("get_monthly") or not set(results) <= {
+        "get_monthly", "decompose_change", "compare_large_orders",
+        "explain_large_orders", "rank_countries",
+    }:
+        raise DataError("工具结果不完整或超出支持范围。")
+    if "rank_countries" in results and (focus != "countries" or results["rank_countries"]["limit"] != limit):
+        raise DataError("国家排名数量或范围与本次请求不同。")
+    if "explain_large_orders" in results and (focus != "large_orders" or "compare_large_orders" not in results):
+        raise DataError("大单补查缺少匹配的两期对照。")
+    if focus == "single" and set(results) != {"get_monthly"}:
+        raise DataError("单月查数不能包含其他工具的结果。")
     context = {
         "month": month, "previous_month": periods[0] if len(periods) == 2 else None,
         "focus": focus, "limit": limit if focus == "countries" else None,
@@ -211,6 +235,9 @@ def build_evidence(snapshot: Snapshot, month: str, *, focus="large_orders", limi
         "format": "公式中的金额仅供阅读，复算请使用 rows 原值。zero_filled 为真表示该月无此国家的源行。",
         "source_keys": {spec["file"]: spec["key"] for spec in TABLES.values()},
     }
+    if mode != "review":
+        context.update(mode=mode, metric=metric, tools=list(results),
+                       country=results.get("rank_countries", {}).get("country_filter"))
     digest = hashlib.sha256(json.dumps(context, sort_keys=True).encode()).hexdigest()[:12]
     context["review_id"] = f"{month}-{digest}"
     facts = {}
@@ -234,6 +261,14 @@ def build_evidence(snapshot: Snapshot, month: str, *, focus="large_orders", limi
         ref = f"{code}-{context['review_id']}"
         facts[code] = Fact(ref, title, unit, tool, filters, values, formulas, rows)
 
+    monthly = results["get_monthly"]
+    fields = {k for k in ("positive_amount", "orders", "aov") if k in monthly}
+    expected = {metric} if metric and metric != "all" else {"positive_amount", "orders", "aov"}
+    if (fields != expected or monthly["snapshot"] != snapshot.version or monthly["month"] != month
+            or monthly["tool"] != "get_monthly" or monthly["catalog_version"] != CATALOG["version"]
+            or monthly["scope"] != "positive_transactions"
+            or any(monthly[k] != snapshot.monthly.at[month, k] for k in fields)):
+        raise DataError("单月指标或来源与当前快照不符。")
     _monthly(snapshot, periods, results, add)
     _large_orders(snapshot, periods, results, add)
     if "rank_countries" in results:
