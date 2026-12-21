@@ -210,7 +210,7 @@ def build_evidence(snapshot: Snapshot, month: str, *, focus="large_orders", limi
 
 
 def evidence_from_report(snapshot: Snapshot, report: dict, *, focus: str, limit=None,
-                         mode="review", metric=None) -> EvidenceBook:
+                         mode="review", metric=None, trimmed=False) -> EvidenceBook:
     """Bind the completed tool calls without rerunning them or filling failed steps."""
     month = report["month"]
     periods = [month] if focus == "single" else snapshot.period(month)
@@ -236,7 +236,7 @@ def evidence_from_report(snapshot: Snapshot, report: dict, *, focus: str, limit=
         "source_keys": {spec["file"]: spec["key"] for spec in TABLES.values()},
     }
     if mode != "review":
-        context.update(mode=mode, metric=metric, tools=list(results),
+        context.update(mode=mode, metric=metric, trimmed=trimmed, tools=list(results),
                        country=results.get("rank_countries", {}).get("country_filter"))
     digest = hashlib.sha256(json.dumps(context, sort_keys=True).encode()).hexdigest()[:12]
     context["review_id"] = f"{month}-{digest}"

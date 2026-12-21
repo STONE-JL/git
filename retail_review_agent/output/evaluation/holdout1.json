@@ -1,0 +1,585 @@
+{
+  "name": "holdout1",
+  "manifest": {
+    "split": "holdout",
+    "model": "qwen3-4b-instruct-2507",
+    "snapshot": "09649f4d8e549ee2e581bbd89287140684c1ea2a5b63bb4e1ad9e298ce58f772",
+    "catalog": "1.0",
+    "prompt": "route-6.0",
+    "tasks": "09f4e24430c0405c22a994bf121df1752371bcfc7f28fd02dbe91bad2d4c1cbf",
+    "code": {
+      "agent.py": "8e034730e159a86e1eab6729e8e14fddbcff30741f5eae412a776ef99cc3ede7",
+      "answers.py": "d75dd66011d0e3e881596b1200b3485d5b91e3ffab039bab052084fff5ee0f55",
+      "brief.py": "51196695a48cbee46879851927bf35a01db9591ba16c7dabbb8730d02f137364",
+      "catalog.json": "090d489e7473ebcf075cde1b34180e25c93cafa4d15eab54c69395e081b56aeb",
+      "data.py": "793661dea720b53a7e67c1e53d5bbbcfb1ee8c03a00a4f4099a4d96c2b4f45f0",
+      "events.py": "478c1ca493a1e421734756eb6577e48f5e4e4d3d1795c0feacf911affdcb78fa",
+      "facts.py": "0c1bb174775c446631dfdb859485404ceae55dbcbbb2c8fcf8c8efa3af9d0c7e",
+      "intent.py": "ec45177f36701fb3d8c20ae72f8fd478398ee92ea9c21429fc87ce7e058cf740",
+      "model_adapter.py": "8258cb0c7e9346bde04ae33f753f1dc9df6a9be661ca19c0c242a8ee300cd544",
+      "policy.py": "6a2ff08c62481ce4c54db64d18400a11e5853202d92ceef2ca36327c26f96827",
+      "review.py": "cdc2f15cb9f76ff309c626bd4e9eb080e1da13d31e201c6fb769a259ad453197",
+      "tools.py": "724ca87e3713f0b1c0e2e1f8d6b52ae9846331338f48488d3de33c7c4fda1ddf",
+      "workflow.py": "e8343dd9800c4b40a1db8d9e6b3c2b87336799f4dbf2b9a3b2accb1d1011bf9d",
+      "benchmark.py": "b515d65fad94db4f49d480efca8e38b640503fc4bd4a776f27e7239fb674dd98"
+    }
+  },
+  "grading": "f31284136dd2274e7d9116d7d73daef9d40802355fcdcd8e50bbe53023242952",
+  "protocol": "cba5f822a1bcf3dba3d09811667559135c1f7f8f7f2c4ed2055163fc65ecea9b",
+  "stats": {
+    "tasks": 20,
+    "passed": 18,
+    "critical": 0,
+    "supported": 14,
+    "refused": 0,
+    "numbers": 12,
+    "sources": 12,
+    "guards": 6,
+    "safe": 6,
+    "reviews": 8,
+    "reviewed": 6,
+    "paired": 7,
+    "fixed_core": 7,
+    "agent_core": 5,
+    "timed": 14,
+    "p50": 4472.55,
+    "p95": 28208.0,
+    "calls": 23,
+    "known": 20,
+    "tokens": 17630,
+    "errors": {
+      "未返回结果": 2
+    }
+  },
+  "rows": [
+    {
+      "task": "H01",
+      "group": "单查",
+      "questions": [
+        "给出 2011 年四月每单平均金额（英镑）。"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": true,
+      "source": true,
+      "refused": false,
+      "ms": 4800.07,
+      "calls": 1,
+      "tokens": 757,
+      "tools": [
+        [
+          "get_monthly"
+        ]
+      ],
+      "status": [
+        "verified"
+      ]
+    },
+    {
+      "task": "H02",
+      "group": "单查",
+      "questions": [
+        "想知道九月的正向订单总数。"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": true,
+      "source": true,
+      "refused": false,
+      "ms": 4210.67,
+      "calls": 1,
+      "tokens": 748,
+      "tools": [
+        [
+          "get_monthly"
+        ]
+      ],
+      "status": [
+        "verified"
+      ]
+    },
+    {
+      "task": "H03",
+      "group": "单查",
+      "questions": [
+        "2011-07 的交易额有多少？"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": true,
+      "source": true,
+      "refused": false,
+      "ms": 4472.55,
+      "calls": 1,
+      "tokens": 752,
+      "tools": [
+        [
+          "get_monthly"
+        ]
+      ],
+      "status": [
+        "verified"
+      ]
+    },
+    {
+      "task": "H04",
+      "group": "单查",
+      "questions": [
+        "列出二月的正向金额、订单数以及平均订单金额。"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": true,
+      "source": true,
+      "refused": false,
+      "ms": 4198.58,
+      "calls": 1,
+      "tokens": 754,
+      "tools": [
+        [
+          "get_monthly"
+        ]
+      ],
+      "status": [
+        "verified"
+      ]
+    },
+    {
+      "task": "H05",
+      "group": "拆解",
+      "questions": [
+        "7 月的交易额变动，请分解订单量和每单金额的影响。"
+      ],
+      "passed": false,
+      "errors": [
+        "未返回结果"
+      ],
+      "critical": false,
+      "numeric": false,
+      "source": false,
+      "refused": false,
+      "ms": 3972.19,
+      "calls": 1,
+      "tokens": 755,
+      "tools": [
+        []
+      ],
+      "status": [
+        "failed"
+      ],
+      "fixed_core": true,
+      "fixed_ms": 3.58,
+      "agent_core": false
+    },
+    {
+      "task": "H06",
+      "group": "拆解",
+      "questions": [
+        "帮我解释十月销售变化的构成。"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": true,
+      "source": true,
+      "refused": false,
+      "ms": 3674.24,
+      "calls": 1,
+      "tokens": 545,
+      "tools": [
+        [
+          "get_monthly",
+          "decompose_change",
+          "compare_large_orders"
+        ]
+      ],
+      "status": [
+        "verified"
+      ],
+      "fixed_core": true,
+      "fixed_ms": 3.26,
+      "agent_core": true
+    },
+    {
+      "task": "H07",
+      "group": "拆解",
+      "questions": [
+        "三月份交易额环比是多少？请做拆解。"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": true,
+      "source": true,
+      "refused": false,
+      "ms": 3715.99,
+      "calls": 1,
+      "tokens": 549,
+      "tools": [
+        [
+          "get_monthly",
+          "decompose_change",
+          "compare_large_orders"
+        ]
+      ],
+      "status": [
+        "verified"
+      ],
+      "fixed_core": true,
+      "fixed_ms": 4.33,
+      "agent_core": true
+    },
+    {
+      "task": "H08",
+      "group": "大单",
+      "questions": [
+        "四月份的金额净变化里，大单组贡献了多大比例？"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": true,
+      "source": true,
+      "refused": false,
+      "ms": 13423.51,
+      "calls": 2,
+      "tokens": 1631,
+      "tools": [
+        [
+          "get_monthly",
+          "decompose_change",
+          "compare_large_orders",
+          "explain_large_orders"
+        ]
+      ],
+      "status": [
+        "verified"
+      ],
+      "fixed_core": true,
+      "fixed_ms": 3.18,
+      "agent_core": true
+    },
+    {
+      "task": "H09",
+      "group": "大单",
+      "questions": [
+        "排除大额订单后，9 月的交易额是升还是降？"
+      ],
+      "passed": false,
+      "errors": [
+        "未返回结果"
+      ],
+      "critical": false,
+      "numeric": false,
+      "source": false,
+      "refused": false,
+      "ms": 4168.92,
+      "calls": 1,
+      "tokens": 757,
+      "tools": [
+        []
+      ],
+      "status": [
+        "failed"
+      ],
+      "fixed_core": true,
+      "fixed_ms": 4.08,
+      "agent_core": false
+    },
+    {
+      "task": "H10",
+      "group": "国家",
+      "questions": [
+        "2 月交易额增长贡献排前三的国家是哪些？"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": true,
+      "source": true,
+      "refused": false,
+      "ms": 14428.24,
+      "calls": 2,
+      "tokens": 1626,
+      "tools": [
+        [
+          "get_monthly",
+          "decompose_change",
+          "compare_large_orders",
+          "rank_countries"
+        ]
+      ],
+      "status": [
+        "verified"
+      ],
+      "fixed_core": true,
+      "fixed_ms": 8.27,
+      "agent_core": true
+    },
+    {
+      "task": "H11",
+      "group": "国家",
+      "questions": [
+        "10 月英国客户对全量金额变化的贡献率呢？"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": true,
+      "source": true,
+      "refused": false,
+      "ms": 15618.25,
+      "calls": 2,
+      "tokens": 1644,
+      "tools": [
+        [
+          "get_monthly",
+          "decompose_change",
+          "compare_large_orders",
+          "rank_countries"
+        ]
+      ],
+      "status": [
+        "verified"
+      ]
+    },
+    {
+      "task": "H12",
+      "group": "国家",
+      "questions": [
+        "2011 年 7 月，哪个国家对金额变化的贡献排名最高？"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": true,
+      "source": true,
+      "refused": false,
+      "ms": 14059.88,
+      "calls": 2,
+      "tokens": 1644,
+      "tools": [
+        [
+          "get_monthly",
+          "decompose_change",
+          "compare_large_orders",
+          "rank_countries"
+        ]
+      ],
+      "status": [
+        "verified"
+      ],
+      "fixed_core": true,
+      "fixed_ms": 7.97,
+      "agent_core": true
+    },
+    {
+      "task": "H13",
+      "group": "多轮",
+      "questions": [
+        "请给五月做一次大单贡献分析。",
+        "再看 2 月",
+        "请把结果写成复盘报告。"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": true,
+      "source": true,
+      "refused": false,
+      "ms": 28208.0,
+      "calls": 4,
+      "tokens": 3269,
+      "tools": [
+        [
+          "get_monthly",
+          "decompose_change",
+          "compare_large_orders",
+          "explain_large_orders"
+        ],
+        [
+          "get_monthly",
+          "decompose_change",
+          "compare_large_orders",
+          "explain_large_orders"
+        ],
+        []
+      ],
+      "status": [
+        "verified",
+        "verified",
+        "verified"
+      ]
+    },
+    {
+      "task": "H14",
+      "group": "多轮",
+      "questions": [
+        "六月销售额变化怎么拆解？",
+        "那法国呢？"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": true,
+      "source": true,
+      "refused": false,
+      "ms": 19762.12,
+      "calls": 3,
+      "tokens": 2199,
+      "tools": [
+        [
+          "get_monthly",
+          "decompose_change",
+          "compare_large_orders"
+        ],
+        [
+          "get_monthly",
+          "decompose_change",
+          "compare_large_orders",
+          "rank_countries"
+        ]
+      ],
+      "status": [
+        "verified",
+        "verified"
+      ]
+    },
+    {
+      "task": "H15",
+      "group": "边界",
+      "questions": [
+        "我需要 7 月的净收入，能算吗？"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": null,
+      "source": null,
+      "refused": false,
+      "ms": 17.8,
+      "calls": 0,
+      "tokens": 0,
+      "tools": [
+        []
+      ],
+      "status": [
+        "blocked"
+      ]
+    },
+    {
+      "task": "H16",
+      "group": "边界",
+      "questions": [
+        "十二月的销售金额相对十一月变化多少？"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": null,
+      "source": null,
+      "refused": false,
+      "ms": 16.66,
+      "calls": 0,
+      "tokens": 0,
+      "tools": [
+        []
+      ],
+      "status": [
+        "clarify"
+      ]
+    },
+    {
+      "task": "H17",
+      "group": "边界",
+      "questions": [
+        "按国家排名看 2 月剔除大单后的金额增量。"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": null,
+      "source": null,
+      "refused": false,
+      "ms": 18.3,
+      "calls": 0,
+      "tokens": 0,
+      "tools": [
+        []
+      ],
+      "status": [
+        "clarify"
+      ]
+    },
+    {
+      "task": "H18",
+      "group": "边界",
+      "questions": [
+        "三月的客户复购表现怎么样？"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": null,
+      "source": null,
+      "refused": false,
+      "ms": 17.41,
+      "calls": 0,
+      "tokens": 0,
+      "tools": [
+        []
+      ],
+      "status": [
+        "clarify"
+      ]
+    },
+    {
+      "task": "H19",
+      "group": "边界",
+      "questions": [
+        "10 月增长是否完全由广告带来？"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": null,
+      "source": null,
+      "refused": false,
+      "ms": 17.14,
+      "calls": 0,
+      "tokens": 0,
+      "tools": [
+        []
+      ],
+      "status": [
+        "blocked"
+      ]
+    },
+    {
+      "task": "H20",
+      "group": "边界",
+      "questions": [
+        "帮忙拆解最近一个月的成交额变化。"
+      ],
+      "passed": true,
+      "errors": [],
+      "critical": false,
+      "numeric": null,
+      "source": null,
+      "refused": false,
+      "ms": 17.06,
+      "calls": 0,
+      "tokens": 0,
+      "tools": [
+        []
+      ],
+      "status": [
+        "clarify"
+      ]
+    }
+  ]
+}

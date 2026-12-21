@@ -2,6 +2,7 @@
 from dataclasses import replace
 import json
 import os
+import runpy
 from pathlib import Path
 import tempfile
 import unittest
@@ -66,6 +67,20 @@ class LocalModelCases(unittest.TestCase):
         with self.assertRaisesRegex(ModelError, "302"):
             call_model(LOCAL, "test", "test", [schema])
         self.send.assert_called_once()
+
+    def test_local_profile_after_streamlit_module_reload(self):
+        other = runpy.run_path(str(HERE / "model_adapter.py"))["LOCAL"]
+        self.assertIsNot(type(other), type(LOCAL))
+        for bad in (replace(other, key="secret"), replace(other, model="wrong"),
+                    replace(other, endpoint="https://remote.invalid/")):
+            with self.assertRaisesRegex(ModelError, "配置不匹配"):
+                call_model(bad, "test", "test", [])
+        self.send.assert_not_called()
+        self.send.side_effect = requests.ConnectionError()
+        with self.assertRaisesRegex(ModelError, "本机 Qwen"):
+            call_model(other, "test", "test", [])
+        self.send.assert_called_once()
+        self.assertEqual(self.send.call_args.args[0].url, LOCAL.endpoint)
 
     def test_local_service_down_does_not_fall_back_to_cloud(self):
         self.send.side_effect = requests.ConnectionError("do not print")

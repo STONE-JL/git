@@ -35,6 +35,8 @@ class AgentCases(unittest.TestCase):
         cls.data = load_snapshot(HERE.parent / "online_retail_project")
 
     def setUp(self):
+        temp = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch("events.DB_PATH", Path(temp) / "offline.sqlite3"))
         self.post = self.enterContext(patch("model_adapter.requests.post"))
         self.enterContext(patch.dict(os.environ, {key: "" for key in (*REQUIRED, PROVIDER)}))
 

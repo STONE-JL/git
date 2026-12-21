@@ -15,6 +15,7 @@ class PageCases(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
+        self.enterContext(patch("events.DB_PATH", root / "offline.sqlite3"))
         self.tables = root / "outputs" / "tables"
         self.tables.mkdir(parents=True)
         original = HERE.parent / "online_retail_project"

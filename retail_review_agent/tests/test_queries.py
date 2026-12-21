@@ -2,6 +2,8 @@
 import json
 import os
 import re
+import tempfile
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -26,6 +28,8 @@ class QueryCases(unittest.TestCase):
         cls.data = load_snapshot(HERE.parent / "online_retail_project")
 
     def setUp(self):
+        temp = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch("events.DB_PATH", Path(temp) / "offline.sqlite3"))
         self.post = self.enterContext(patch("model_adapter.requests.post"))
 
     def query(self, text, *responses):

@@ -8,6 +8,11 @@ from urllib.parse import urlsplit
 
 import requests
 
+if __package__:
+    from .events import current_run
+else:
+    from events import current_run
+
 CONFIG_PATH = Path(__file__).with_name(".env")
 REQUIRED = ("RETAILPILOT_API_BASE", "RETAILPILOT_MODEL", "RETAILPILOT_API_KEY")
 
@@ -126,7 +131,10 @@ def _limit_hint(response):
 
 def _local_request(config, payload):
     """Never forward credentials, use the system proxy or fail over to a paid provider."""
-    if config != LOCAL:
+    # Streamlit can reload a module while another still holds the previous
+    # Settings class. Compare the entire local profile across class versions.
+    if (config.local is not True or config.endpoint != LOCAL.endpoint
+            or config.model != LOCAL.model or config.key != ""):
         raise ModelError("本地模型配置不匹配，未发送请求。")
     if payload is None:
         raise ModelError("本地模式不需要云端鉴权。可运行 live_check.py --orders-only 验证工具调用。")
@@ -214,9 +222,24 @@ def call_model(config, instruction, question, tools):
     if config.local:
         payload.update(temperature=0, max_tokens=256, tool_choice="required",
                        parallel_tool_calls=False)
-    response = _request(config, payload=payload)
+    run = current_run()
+    if run is not None:
+        if run.calls >= 2:
+            raise ModelError("已达到本轮模型请求上限。")
+        run.calls += 1
     try:
-        message = response.json()["choices"][0]["message"]
+        response = _request(config, payload=payload)
+        body = response.json()
+    except (ModelError, ValueError, RecursionError) as exc:
+        if run is not None:
+            run.tokens = None
+        if isinstance(exc, ModelError):
+            raise
+        raise ModelError("模型响应无法解析，已停止。") from None
+    if run is not None:
+        run.usage(body)
+    try:
+        message = body["choices"][0]["message"]
         calls = message["tool_calls"]
         if not isinstance(calls, list) or len(calls) != 1:
             raise ValueError

@@ -1,10 +1,14 @@
 # RetailPilot ｜ 电商经营复盘助手
 
-默认打开**月度复盘**。本机 Python 计算金额变化、订单量与平均订单金额拆解、固定 P99 对照和国家贡献。可按编号核对原值并下载 JSON 证据，无需 API 密钥。单轮智能问数已在本机用 Qwen3 4B 通过真实工具调用测试，无需 OpenAI 余额。[本机模型与实测记录](docs/local-model.md)
+默认打开**月度复盘**。本机 Python 计算金额变化、订单量与平均订单金额拆解、固定 P99 对照和国家贡献。可按编号核对原值并下载 JSON 证据，无需 API 密钥。智能问数已在本机用 Qwen3 4B 完成真实多轮追问和可编辑月报演示，无需 OpenAI 余额。[本机模型与实测记录](docs/local-model.md)
 
 [第三阶段学习与复现手册](docs/phase3.md) · [复盘页截图](output/playwright/retailpilot-phase3.png)
 
 [第四阶段学习与演示手册](docs/phase4.md) · [异常验收与模型配置](docs/acceptance.md) · [模型适配器](model_adapter.py) · [问数流程](agent.py)
+
+[第五阶段演示与面试练习](docs/phase5.md) · [会话状态](workflow.py) · [月报生成](brief.py) · [运行记录](events.py)
+
+[第六阶段复现手册](docs/phase6.md) · [模型评估报告](output/evaluation/report.md) · [真人对照研究](docs/study.md) · [作品集与面试演示](docs/portfolio.md)
 
 [六阶段计划与交付条件](docs/roadmap.md) · [开发记录](docs/journal.md) · [第二阶段推导与面试练习](docs/phase2.md) · [数据字典](catalog.json)
 
@@ -55,7 +59,18 @@ git/
     ├── intent.py                     明确月份、指标、筛选条件和业务边界
     ├── agent.py                      单轮问数、范围校验与补查
     ├── answers.py                    根据本次事实生成逐项引用的回答
-    ├── query_page.py                 模型问数、本地示例和工具步骤
+    ├── query_page.py                 追问、证据、反馈和编辑器
+    ├── workflow.py                   会话状态、范围继承和证据更新
+    ├── brief.py                      生成月报、标记改写内容、输出 TXT
+    ├── events.py                     单轮调用预算和本机 SQLite 记录
+    ├── check_workflow.py             本机模型四轮验收，临时记录反馈
+    ├── benchmark.py                  分批调用本地模型并隔离评测日志
+    ├── grading.py                    按数据行独立复算与证据核对
+    ├── evaluate.py                   冻结版本、逐题评分与固定页对照
+    ├── publish.py                    生成评估表和离线交互看板
+    ├── study.py                      真人任务分配、盲评和汇总
+    ├── evaluation/                   两份题库、版本清单和看板模板
+    ├── output/evaluation/            三批实测结果和可离线打开的报告
     ├── model_adapter.py              本机配置和兼容模型 HTTP 接口
     ├── live_check.py                 显式调用真实模型的独立联调入口
     ├── setup_local.py                下载并核验 Windows 推理程序与模型
@@ -75,6 +90,25 @@ $env:RETAILPILOT_DATA_DIR = '..\online_retail_project'
 
 也可给数据和固定复盘命令行入口单次传 `--data-dir`。数据路径优先级为命令参数、环境变量、项目默认位置。只有模型配置会读取 `.env`。配置文件与三张表要来自同一批导出，整批替换后刷新页面。若数据观测期发生变化，也要更新字典中的观测截止日和口径版本。
 
+## 第六阶段运行与验收
+
+双击 [离线评估看板](output/evaluation/dashboard.html)，切换首测、复测、留出题，选择“只看未通过”并展开 H05、H09。也可直接阅读[结果表](output/evaluation/report.md)。
+
+- 开发题首测 38/40，修复明确月份的比较识别和工具选择后复测 40/40。冻结后的留出题首次实测 18/20，包含 6 道独立边界任务。
+- 执行 `.\.venv\Scripts\python.exe -X utf8 evaluate.py check` 校验冻结记录。运行 `.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests` 验证离线回归。
+- [按批次复跑真实模型](docs/phase6.md)，核对每题分母、数字、来源与失败案例。[真人盲评工具](docs/study.md)保留失败和放弃任务，目前没有真实用户效果数据。
+
+## 第五阶段运行与验收
+
+在“智能问数”中选择“模型问数”，确认显示“本机推理 · Qwen3 4B”。保持顶部选月不变，依次输入下面四句话。
+
+1. **11 月增长全靠大单吗？**　核对 F09、订单量和平均订单金额的变化。
+2. **那 8 月呢？**　检查 7 月与 8 月的行键，核对首句是否提示全量与剔除后方向反转。
+3. **能写成促销有效吗？**　应指出缺少因果证据，保留 8 月事实。
+4. **生成一份给主管的月报**　修改一处原始数字，复制或下载 TXT，检查改动行标有“待复核”。
+
+本机模型启动后，另开项目目录终端执行 `.\.venv\Scripts\python.exe -X utf8 check_workflow.py` 复测四轮。页面的“本地示例”也支持生成月报。草稿仅随当前页面会话保留，新分析会替换草稿。匿名轮次与可选反馈记录在 `runtime/review.sqlite3`。[演示结果、SQL 练习和使用边界](docs/phase5.md)
+
 ## 第三阶段运行与验收
 
 运行上方 Streamlit 命令，打开“月度复盘”。右侧选择证据编号，展开“查看源表字段和原值”。网络服务和模型配置均不参与复盘计算。
@@ -89,13 +123,13 @@ $env:RETAILPILOT_DATA_DIR = '..\online_retail_project'
 
 打开“智能问数”。无需配置即可使用“本地示例”。点击预设任务后，程序读取当前选月的真实数据，展示结果和对应编号。可在右侧核对公式或下载证据。这个模式不请求模型。
 
-运行 `.\start_local.ps1 -App` 后打开“模型问数”，确认显示“本机推理 · Qwen3 4B”。点击推荐问题可填入并编辑，提交时才发起请求。问题中须给出一个目标月。程序验证模型选择的函数和参数，最多发起两次模型请求并执行四个只读工具。切换证据时沿用当前结果，不再调用模型。进入新问题时不继承历史意图。
+运行 `.\start_local.ps1 -App` 后打开“模型问数”，确认显示“本机推理 · Qwen3 4B”。点击推荐问题可填入并编辑，提交时才发起请求。首问须给出一个目标月。程序验证模型选择的函数和参数，最多发起两次模型请求并执行四个只读工具。切换证据时沿用当前结果，不再调用模型。独立命令行按单题运行，页面的追问由第五阶段会话模块处理。
 
 [问数流程、演示问题与面试练习](docs/phase4.md) · [本地示例截图](output/playwright/retailpilot-phase4.png)
 
 ### 自动化验收与真实联调
 
-运行 `.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v`，当前 75 项离线检查通过。另在项目 `.env` 设置 `RETAILPILOT_PROVIDER=local` 并启动模型后，执行 `.\.venv\Scripts\python.exe -X utf8 live_check.py`。两题共 3 次本地模型请求，逐项核对 F02 与 F09。若主动配置[外部模型](docs/acceptance.md)，调用可能产生费用。
+运行 `.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v`，当前 103 项离线检查通过。另在项目 `.env` 设置 `RETAILPILOT_PROVIDER=local` 并启动模型后，执行 `.\.venv\Scripts\python.exe -X utf8 live_check.py`。两题共 3 次本地模型请求，逐项核对 F02 与 F09。若主动配置[外部模型](docs/acceptance.md)，调用可能产生费用。
 
 本机模型未运行时会提示启动服务，程序不会自动切换到外部 API。仍可手动选择“本地示例”或“月度复盘”。
 

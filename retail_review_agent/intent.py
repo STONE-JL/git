@@ -51,8 +51,7 @@ def question_month(text, snapshot):
         raise DataError(REASONS["causality"])
     if re.search(r"同比|季度|全年|预测|退款率|复购|转化率|客户数|商品|品类|库存|任意SQL|日均|按天|\d+\s*月\s*\d+\s*[日号]|\d{4}[-/.]\d{1,2}[-/.]\d", text, re.I):
         raise DataError(REASONS["unsupported"])
-    if re.search(r"今年|去年|明年|本月|这个月|最近|上月|上个月", text) and not re.search(
-            r"[0-9一二三四五六七八九十]\s*月\s*(?:比|相比|对比|较)\s*上个?月", text):
+    if re.search(r"今年|去年|明年|本月|这个月|最近", text):
         require_month(snapshot, "上个月")
     years = set(m[:4] for m in snapshot.months)
     cn = "一 二 三 四 五 六 七 八 九 十 十一 十二".split()
@@ -63,17 +62,27 @@ def question_month(text, snapshot):
         if not year and len(years) != 1:
             raise DataError(REASONS["month"])
         n = cn.index(number) + 1 if number in cn else int(number)
-        found.add(f"{year or next(iter(years))}-{n:02d}")
+        month = f"{year or next(iter(years))}-{n:02d}"
+        # An incomplete calendar month matters even in a two-month question.
+        require_month(snapshot, month)
+        found.add(month)
+    if re.search(r"上个?月", text):
+        # Treat a relative date as a comparator only when the target is explicit.
+        comparator = re.search(r"(?:比|较|对照|相对|相比于?)\s*上个?月|(?:和|与|跟)\s*上个?月\s*(?:相?比|对比|比较)", text)
+        if not found or not comparator:
+            require_month(snapshot, "上个月")
     if len(found) > 1:
         raise DataError("一次只复盘一个目标月，程序会自动读取前一个自然月。请只写目标月并注明环比。")
-    if found:
-        month = found.pop()
-        require_month(snapshot, month)
-        return month
-    return None
+    return found.pop() if found else None
 
 
-def _country(text, snapshot):
+def trimmed_scope(text):
+    """An explicit exclusion carries forward. A full-vs-trimmed comparison does not."""
+    return bool(re.search(r"(?:剔除|去掉|排除|不含|去除).{0,6}(?:大单|大额|大订单|P99)", text, re.I)
+                and not re.search(r"全量|前后|对照|对比|反转|依赖", text))
+
+
+def country_name(text, snapshot):
     names = {name for alias, name in COUNTRIES.items() if alias in text.replace("中国香港", "香港")}
     if re.search(r"\bUK\b", text, re.I):
         names.add("United Kingdom")
@@ -93,7 +102,7 @@ def constraints(text, snapshot):
     if re.fullmatch(r"(?:那|那么|请问)?(?:(?:\d{4})(?:年|[-/.]))?(?:\d{1,2}|[一二三四五六七八九十]{1,2})月?(?:呢)?[？?。]?",
                     re.sub(r"\s+", "", text)):
         raise DataError("请同时写明月份和问题，例如“8 月有多少笔订单”。单轮问数不会沿用上次的分析。")
-    country = _country(text, snapshot)
+    country = country_name(text, snapshot)
     national = country is not None or re.search(r"国家|各国|地区|国别", text)
     large = re.search(r"大单|大额|巨额订单|大订单|p99|去掉最高", text, re.I)
     if national and large:

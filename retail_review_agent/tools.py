@@ -2,9 +2,11 @@
 from decimal import Decimal
 
 if __package__:
+    from .events import track_tool
     from .data import CATALOG, TABLES, DataError, Snapshot, check_amount, check_country, load_snapshot
     from .policy import monthly_fields, movement, ratio, require_country_scope, require_month, require_pair, reversal
 else:
+    from events import track_tool
     from data import CATALOG, TABLES, DataError, Snapshot, check_amount, check_country, load_snapshot
     from policy import monthly_fields, movement, ratio, require_country_scope, require_month, require_pair, reversal
 
@@ -22,6 +24,7 @@ def _result(snapshot, tool, month, prior, sources, **values):
     }
 
 
+@track_tool
 def get_monthly(month: str, *, metric: str | None = None, snapshot: Snapshot | None = None) -> dict:
     """查询一个完整月，订单数按不同发票号计。"""
     data = snapshot or load_snapshot()
@@ -34,6 +37,7 @@ def get_monthly(month: str, *, metric: str | None = None, snapshot: Snapshot | N
     return _result(data, "get_monthly", month, None, {"monthly": source_fields}, **values)
 
 
+@track_tool
 def decompose_change(month: str, *, snapshot: Snapshot | None = None) -> dict:
     """用两期均值对称分解金额变化，逐项核对上游拆解。"""
     data = snapshot or load_snapshot()
@@ -74,6 +78,7 @@ def _p99_pair(data, month):
     return prior, after.fixed_p99_threshold, full, ordinary
 
 
+@track_tool
 def compare_large_orders(month: str, *, snapshot: Snapshot | None = None) -> dict:
     """比较两期全量与去除超过固定 P99 的订单后的金额变化。"""
     data = snapshot or load_snapshot()
@@ -84,6 +89,7 @@ def compare_large_orders(month: str, *, snapshot: Snapshot | None = None) -> dic
                    direction_reversed=reversal(full["rate"], ordinary["rate"]))
 
 
+@track_tool
 def explain_large_orders(month: str, *, snapshot: Snapshot | None = None) -> dict:
     """分别求出两期大单金额，再算大单组对全量净变化的贡献率。"""
     data = snapshot or load_snapshot()
@@ -96,6 +102,7 @@ def explain_large_orders(month: str, *, snapshot: Snapshot | None = None) -> dic
                    large_orders=large, contribution_rate=ratio(large["change"], full["change"]))
 
 
+@track_tool
 def rank_countries(month: str, limit: int = 5, *, scope: str = "all", country_filter: str | None = None,
                    snapshot: Snapshot | None = None) -> dict:
     """按金额净变化从高到低排列。剩余国家独立汇总，不能用倒挤的差额代替。"""

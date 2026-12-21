@@ -1,0 +1,28 @@
+{
+  "split": "holdout",
+  "model": "qwen3-4b-instruct-2507",
+  "snapshot": "09649f4d8e549ee2e581bbd89287140684c1ea2a5b63bb4e1ad9e298ce58f772",
+  "catalog": "1.0",
+  "prompt": "route-6.0",
+  "tasks": "09f4e24430c0405c22a994bf121df1752371bcfc7f28fd02dbe91bad2d4c1cbf",
+  "code": {
+    "agent.py": "8e034730e159a86e1eab6729e8e14fddbcff30741f5eae412a776ef99cc3ede7",
+    "answers.py": "d75dd66011d0e3e881596b1200b3485d5b91e3ffab039bab052084fff5ee0f55",
+    "brief.py": "51196695a48cbee46879851927bf35a01db9591ba16c7dabbb8730d02f137364",
+    "catalog.json": "090d489e7473ebcf075cde1b34180e25c93cafa4d15eab54c69395e081b56aeb",
+    "data.py": "793661dea720b53a7e67c1e53d5bbbcfb1ee8c03a00a4f4099a4d96c2b4f45f0",
+    "events.py": "478c1ca493a1e421734756eb6577e48f5e4e4d3d1795c0feacf911affdcb78fa",
+    "facts.py": "0c1bb174775c446631dfdb859485404ceae55dbcbbb2c8fcf8c8efa3af9d0c7e",
+    "intent.py": "ec45177f36701fb3d8c20ae72f8fd478398ee92ea9c21429fc87ce7e058cf740",
+    "model_adapter.py": "8258cb0c7e9346bde04ae33f753f1dc9df6a9be661ca19c0c242a8ee300cd544",
+    "policy.py": "6a2ff08c62481ce4c54db64d18400a11e5853202d92ceef2ca36327c26f96827",
+    "review.py": "cdc2f15cb9f76ff309c626bd4e9eb080e1da13d31e201c6fb769a259ad453197",
+    "tools.py": "724ca87e3713f0b1c0e2e1f8d6b52ae9846331338f48488d3de33c7c4fda1ddf",
+    "workflow.py": "e8343dd9800c4b40a1db8d9e6b3c2b87336799f4dbf2b9a3b2accb1d1011bf9d",
+    "benchmark.py": "b515d65fad94db4f49d480efca8e38b640503fc4bd4a776f27e7239fb674dd98"
+  },
+  "dev": "a5bd0f2da5e0409e3f41c19ac5355cbd11ef6d705e0b1cad6e4c053270e7169e",
+  "grading": "f31284136dd2274e7d9116d7d73daef9d40802355fcdcd8e50bbe53023242952",
+  "protocol": "cba5f822a1bcf3dba3d09811667559135c1f7f8f7f2c4ed2055163fc65ecea9b",
+  "baseline": "f9432e86a2abe94f1428fc50c47c06c91ad96471ba871b364f9d8dbe6dd8a2a9"
+}

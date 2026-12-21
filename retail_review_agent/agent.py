@@ -1,11 +1,11 @@
-"""Single-turn Function Calling. Tools provide every displayed business value."""
+"""Bounded Function Calling for one resolved question within a conversation."""
 import argparse
 import json
 
 if __package__:
     from .answers import compose
     from .facts import evidence_from_report
-    from .intent import REASONS, constraints
+    from .intent import REASONS, constraints, trimmed_scope
     from .data import DataError, load_snapshot
     from .model_adapter import ModelError, call_model, settings
     from .review import review_month
@@ -13,7 +13,7 @@ if __package__:
 else:
     from answers import compose
     from facts import evidence_from_report
-    from intent import REASONS, constraints
+    from intent import REASONS, constraints, trimmed_scope
     from data import DataError, load_snapshot
     from model_adapter import ModelError, call_model, settings
     from review import review_month
@@ -69,10 +69,10 @@ def followup_tools(codes):
     return tools
 
 
-def _finish(data, report, *, focus, calls, metric=None, lead=None, mode="model"):
+def _finish(data, report, *, focus, calls, metric=None, lead=None, mode="model", trimmed=False):
     ranking = report["results"].get("rank_countries", {})
     book = evidence_from_report(data, report, focus=focus, limit=ranking.get("limit"),
-                                metric=metric, mode=mode)
+                                metric=metric, mode=mode, trimmed=trimmed)
     answer, citations = compose(book, lead)
     return {"answer": answer, "calls": calls, "book": book, "citations": citations,
             "results": report["results"], "errors": report["errors"]}
@@ -128,7 +128,11 @@ def ask(question, *, snapshot=None, config=None):
     text = question.strip()
     request = constraints(text, data)
     config = config or settings()
-    name, args = call_model(config, SYSTEM, text, plan_tools(data))
+    choices = plan_tools(data)
+    if config.local and request.comparison and not request.focus:
+        # An explicit change cannot be answered with a single-month value.
+        choices = [t for t in choices if t["function"]["name"] != "get_monthly"]
+    name, args = call_model(config, SYSTEM, text, choices)
     if name == "clarify":
         raise DataError(REASONS[args["reason"]])
     month = args["month"]
@@ -157,7 +161,7 @@ def ask(question, *, snapshot=None, config=None):
             focus, lead = _followup(data, report, text, request, focus, config)
         except (DataError, ModelError) as exc:
             report["errors"]["followup"] = str(exc)
-    return _finish(data, report, focus=focus, calls=calls, lead=lead)
+    return _finish(data, report, focus=focus, calls=calls, lead=lead, trimmed=trimmed_scope(text))
 
 
 def main():
